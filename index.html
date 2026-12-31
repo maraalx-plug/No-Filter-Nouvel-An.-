@@ -24,7 +24,34 @@ function prefer(c,a){if(S.phase==='play'){c.innerHTML=`<div class="title">${esc(
 function careful(c,a){if(S.phase==='play'){c.innerHTML=`<div class="title">${esc(S.prompt)}</div>`+S.options.map((o,i)=>`<button class="choice ${S.answers[me]===String(i)?'selected':''}" data-o="${i}">${esc(o)}</button>`).join('');document.querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>{S.answers[me]=b.dataset.o;send()});if(all(S.answers)&&host){S.phase='result';send()}}else{c.innerHTML='<div class="title">Les réponses sont tombées…</div>'+Object.entries(S.answers).map(([n,i])=>`<p><b>${esc(n)}</b> : ${esc(S.options[+i])}</p>`).join('');if(host)nextBtn(a)}}
 function blind(c,a,n){if(S.phase==='play'){if(me===S.creator){c.innerHTML=`<div class="title">Tu es le Blind Ref !</div><p>${esc(S.prompt)}</p><textarea id="ref" placeholder="Une anecdote connue du groupe…"></textarea><label class="field">Bonne réponse</label><select id="correct">${n.map(x=>`<option>${esc(x)}</option>`).join('')}</select>`;a.innerHTML='<button class="btn" id="submit">Lancer les votes</button>';$('submit').onclick=()=>{if(!$('ref').value.trim())return alert('Écris une référence.');S.prompt=$('ref').value.trim();S.correct=$('correct').value;S.phase='vote';S.votes={};send()}}else c.innerHTML='<div class="title">Le Blind Ref prépare sa référence…</div><p>Attends que la question apparaisse.</p>'}if(S.phase==='vote'){c.innerHTML=`<div class="title">${esc(S.prompt)}</div><p class="muted">Qui est concerné ?</p>`+n.map(x=>`<button class="choice ${S.votes[me]===x?'selected':''}" data-v="${esc(x)}">${esc(x)}</button>`).join('');document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{S.votes[me]=b.textContent;send()});if(all(S.votes)&&host){Object.entries(S.votes).forEach(([x,y])=>{if(y===S.correct)S.scores[x]++});if(!Object.values(S.votes).includes(S.correct))S.scores[S.creator]++;S.phase='result';send()}}if(S.phase==='result'){c.innerHTML=`<div class="title">Bonne réponse : ${esc(S.correct)}</div>`+Object.entries(S.votes).map(([x,y])=>`<p>${esc(x)} : ${esc(y)} ${y===S.correct?'✓':'✗'}</p>`).join('');if(host)nextBtn(a)}}
 function court(c,a,n){if(S.phase==='play'){if(me===S.accused)c.innerHTML=`<div class="title">Tu es l'accusé·e.</div><p>${esc(S.prompt)}</p><p>Silence radio : les autres préparent ta défense.</p>`;else submitText(c,a,'Ta défense la plus convaincante…',v=>S.defences[me]=v);c.innerHTML+=`<p class="muted small">${Object.keys(S.defences).length}/${n.length-1} défenses reçues.</p>`;if(Object.keys(S.defences).length===n.length-1&&host){S.phase='choose';S.options=shuffle(Object.entries(S.defences).map(([author,text])=>({author,text})));send()}}if(S.phase==='choose'){if(me===S.accused){c.innerHTML='<div class="title">Choisis ta meilleure défense</div>'+S.options.map((o,i)=>`<button class="choice" data-d="${i}">${esc(o.text)}</button>`).join('');document.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{S.winner=S.options[+b.dataset.d].author;S.phase='result';S.scores[S.winner]+=2;send()})}else c.innerHTML='<div class="title">L’accusé·e choisit sa défense…</div>'}if(S.phase==='result'){c.innerHTML=`<div class="title">Verdict !</div><p>Accusé·e : ${esc(S.accused)}</p><p>Meilleure défense : ${esc(S.winner)} (+2 points)</p>`+S.options.map(o=>`<p><b>${esc(o.author)}</b> : ${esc(o.text)}</p>`).join('');if(host)nextBtn(a)}}
-async function saveConfig(){let url=$('url').value.trim(),key=$('key').value.trim();if(!url||!key)return alert('Renseigne l’URL et la clé publishable.');try{sb=window.supabase.createClient(url,key);localStorage.setItem('nfconfig',JSON.stringify({url,key}));$('saveMsg').textContent='Connexion enregistrée sur ce téléphone.';$('status').textContent='SUPABASE PRÊT'}catch(e){alert(e.message)}}$('save').onclick=saveConfig;try{let cfg=JSON.parse(localStorage.getItem('nfconfig')||'null');if(cfg){$('url').value=cfg.url;$('key').value=cfg.key;sb=window.supabase.createClient(cfg.url,cfg.key);$('status').textContent='SUPABASE PRÊT'}}catch{}
+
+const SUPABASE_URL = 'https://tivuotsedevwcygbqifu.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_CaBtH3nbY0tfTW0ojAjalA_2kcWKvJG';
+
+function initSupabase(){
+  sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+  $('url').value = SUPABASE_URL;
+  $('key').value = SUPABASE_KEY;
+  $('status').textContent = 'SUPABASE PRÊT';
+}
+
+async function saveConfig(){
+  try {
+    initSupabase();
+    $('saveMsg').textContent = 'Connexion prête sur tous les téléphones.';
+  } catch(e) {
+    alert(e.message);
+  }
+}
+
+$('save').onclick = saveConfig;
+
+try {
+  initSupabase();
+} catch(e) {
+  console.error('Erreur Supabase :', e);
+}
+
 function openChannel(){return new Promise((resolve,reject)=>{ch=sb.channel('nf-'+room,{config:{broadcast:{self:false}}});ch.on('broadcast',{event:'state'},({payload})=>{S=payload;render()}).on('broadcast',{event:'join'},({payload})=>{if(host&&S){S.players[payload.name]=payload.name;S.scores[payload.name]=0;send()}}).subscribe(status=>{if(status==='SUBSCRIBED')resolve();if(status==='CHANNEL_ERROR')reject(Error('Connexion Realtime impossible. Vérifie les réglages Realtime du projet.'))})})}
 $('create').onclick=async()=>{try{me=$('name').value.trim();if(!me)throw Error('Entre ton pseudo.');if(!sb)throw Error('Configure Supabase avant de créer une salle.');host=true;room=Math.random().toString(36).slice(2,8).toUpperCase();await openChannel();S={phase:'lobby',game,round:0,total:rounds,players:{[me]:me},scores:{[me]:0},answers:{},votes:{}};$('roomTitle').textContent=room;send();screen('lobby');$('roomMsg').textContent='Code à partager : '+room}catch(e){alert(e.message)}};
 $('join').onclick=async()=>{try{me=$('name').value.trim();room=$('code').value.trim().toUpperCase();if(!me||room.length<4)throw Error('Entre ton pseudo et le code.');if(!sb)throw Error('Configure Supabase avant de rejoindre.');host=false;await openChannel();$('roomTitle').textContent=room;screen('lobby');ch.send({type:'broadcast',event:'join',payload:{name:me}})}catch(e){alert(e.message)}};
